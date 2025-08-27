@@ -2,100 +2,81 @@ require("dotenv").config();
 const mongoose = require("mongoose");
 const Person = require("./models/Person");
 
-// Connect to MongoDB
-mongoose.connect(process.env.MONGO_URI, {
-  useNewUrlParser: true,
-  useUnifiedTopology: true,
-});
-
-const db = mongoose.connection;
-db.on("error", console.error.bind(console, "MongoDB connection error:"));
-db.once("open", () => {
-  console.log("Connected to MongoDB");
-
-  // Create and Save a Record
-  const person = new Person({
-    name: "John Doe",
-    age: 25,
-    favoriteFoods: ["Pizza", "Pasta"],
-  });
-
-  person.save((err, data) => {
-    if (err) return console.error(err);
-    console.log("Saved Person:", data);
-  });
-
-  // Create Many Records
-  const arrayOfPeople = [
-    { name: "Mary", age: 30, favoriteFoods: ["Burger", "Sushi"] },
-    { name: "Jane", age: 22, favoriteFoods: ["Tacos"] },
-    { name: "Mary", age: 27, favoriteFoods: ["Salad"] },
-  ];
-
-  Person.create(arrayOfPeople, (err, data) => {
-    if (err) return console.error(err);
-    console.log("Created People:", data);
-  });
-
-  // Find all people with name "Mary"
-  Person.find({ name: "Mary" }, (err, people) => {
-    if (err) return console.error(err);
-    console.log("Found People Named Mary:", people);
-  });
-
-  // Find one person who likes "Sushi"
-  Person.findOne({ favoriteFoods: "Sushi" }, (err, person) => {
-    if (err) return console.error(err);
-    console.log("Found Person Who Likes Sushi:", person);
-  });
-
-  // Find person by ID
-  const personId = "SOME_MONGO_ID_HERE"; // Replace with valid ID
-  Person.findById(personId, (err, person) => {
-    if (err) return console.error(err);
-    console.log("Found Person by ID:", person);
-  });
-
-  // Find, Edit, and Save
-  Person.findById(personId, (err, person) => {
-    if (err) return console.error(err);
-    person.favoriteFoods.push("Hamburger");
-    person.save((err, updatedPerson) => {
-      if (err) return console.error(err);
-      console.log("Updated Person:", updatedPerson);
+async function main() {
+  try {
+    // 🔹 Connect to MongoDB
+    await mongoose.connect(process.env.MONGO_URI, {
+      useNewUrlParser: true,
+      useUnifiedTopology: true,
     });
-  });
+    console.log("✅ Connected to MongoDB\n");
 
-  // Find One and Update
-  Person.findOneAndUpdate(
-    { name: "Jane" },
-    { age: 20 },
-    { new: true },
-    (err, updatedPerson) => {
-      if (err) return console.error(err);
-      console.log("Updated Jane's Age:", updatedPerson);
-    }
-  );
-
-  // Remove by ID
-  Person.findByIdAndRemove(personId, (err, removedPerson) => {
-    if (err) return console.error(err);
-    console.log("Removed Person:", removedPerson);
-  });
-
-  // Remove Many Documents
-  Person.remove({ name: "Mary" }, (err, result) => {
-    if (err) return console.error(err);
-    console.log("Removed Mary entries:", result);
-  });
-
-  // Chain Search Helpers
-  Person.find({ favoriteFoods: "Burritos" })
-    .sort({ name: 1 })
-    .limit(2)
-    .select("-age")
-    .exec((err, data) => {
-      if (err) return console.error(err);
-      console.log("People who like Burritos:", data);
+    // 🔹 Step 1: Save a single person
+    const person = new Person({
+      name: "John Doe",
+      age: 25,
+      favoriteFoods: ["Pizza", "Pasta"],
     });
-});
+    await person.save();
+    console.log("Saved Person:", person, "\n");
+
+    // 🔹 Step 2: Insert many people
+    const arrayOfPeople = [
+      { name: "Mary", age: 30, favoriteFoods: ["Burger", "Sushi"] },
+      { name: "Jane", age: 22, favoriteFoods: ["Tacos"] },
+      { name: "Mary", age: 27, favoriteFoods: ["Salad"] },
+    ];
+    const people = await Person.insertMany(arrayOfPeople);
+    console.log("Created People:", people, "\n");
+
+    // 🔹 Step 3: Find all people named Mary
+    const marys = await Person.find({ name: "Mary" });
+    console.log("Found People Named Mary:", marys, "\n");
+
+    // 🔹 Step 4: Find one person who likes Sushi
+    const sushiLover = await Person.findOne({ favoriteFoods: "Sushi" });
+    console.log("Found Person Who Likes Sushi:", sushiLover, "\n");
+
+    // 🔹 Step 5: Find by ID
+    const personId = person._id;
+    const foundById = await Person.findById(personId);
+    console.log("Found by ID:", foundById, "\n");
+
+    // 🔹 Step 6: Update person by adding a food
+    foundById.favoriteFoods.push("Hamburger");
+    await foundById.save();
+    console.log("Updated Person (added Hamburger):", foundById, "\n");
+
+    // 🔹 Step 7: Update age using updateOne
+    await Person.updateOne({ name: "John Doe" }, { age: 20 });
+    const updatedJohn = await Person.findOne({ name: "John Doe" });
+    console.log("Updated John's Age:", updatedJohn, "\n");
+
+    // 🔹 Step 8: Remove by ID
+    console.log("Step 8: Removing John by ID...");
+    const removedPerson = await Person.findByIdAndDelete(personId);
+    console.log("✅ Removed Person:", removedPerson, "\n");
+
+    // 🔹 Step 9: Delete many Marys
+    console.log("Step 9: Removing all Marys...");
+    const removedMarys = await Person.deleteMany({ name: "Mary" });
+    console.log("✅ Removed Marys:", removedMarys, "\n");
+
+    // 🔹 Step 10: Chain query helpers
+    const chainResult = await Person.find({ favoriteFoods: "Burger" })
+      .sort({ name: 1 })
+      .limit(2)
+      .select("name age");
+
+    console.log("Chained Query Result:", chainResult, "\n");
+
+    // 🔹 Close connection
+    mongoose.connection.close();
+    console.log("🔒 Connection closed.");
+  } catch (err) {
+    console.error("❌ MongoDB operation error:", err);
+  }
+}
+
+// Run main()
+main();
